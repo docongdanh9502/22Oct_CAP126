@@ -1,5 +1,5 @@
 module.exports = {
-    MESSAGE_ERROR_VALIDATOR_EMAIL:"email phai co dang xxx@domain",
-    MESSAGE_ERROR_VALIDATOR_PASSWORD:"password phai dai it nhat %d ki tu, va co it nhat %d ki tu dac biet, %d chu viet thuong, %d chu viet hoa, %d so ",
-    MESSAGE_ERROR_VALIDATOR_USERNAME: "username khong chua ki tu dac biet"
+    MESSAGE_ERROR_VALIDATOR_EMAIL:"Email phải có định dạng hợp lệ (ví dụ: user@example.com)",
+    MESSAGE_ERROR_VALIDATOR_PASSWORD:"Mật khẩu phải có ít nhất %d ký tự",
+    MESSAGE_ERROR_VALIDATOR_USERNAME: "Tên đăng nhập chỉ được chứa chữ cái và số"
 }

@@ -87,4 +87,7 @@ function onListening() {
     ? 'pipe ' + addr
     : 'port ' + addr.port;
   debug('Listening on ' + bind);
+  
+  // Hiển thị localhost đơn giản
+  console.log('\nhttp://localhost:3000\n');
 }

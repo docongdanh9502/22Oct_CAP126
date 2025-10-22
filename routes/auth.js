@@ -27,8 +27,8 @@ router.post('/login', async function (req, res, next) {
   let user = await users.findOne({
     username: username
   })
-  if (user.length == 0) {
-    Response(res, 404, false, "user khong ton tai");
+  if (!user) {
+    Response(res, 404, false, "Tên đăng nhập không tồn tại");
     return;
   } else {
     let result = bcrypt.compareSync(password, user.password);
@@ -41,9 +41,19 @@ router.post('/login', async function (req, res, next) {
         httpOnly: true,
         maxAge: 60 * 1000 * 60 * 24 * 7
       })
-      Response(res, 200, true, token);
+      Response(res, 200, true, {
+        message: "Đăng nhập thành công",
+        token: token,
+        user: {
+          _id: user._id,
+          username: user.username,
+          email: user.email,
+          fullName: user.fullName,
+          avatarURL: user.avatarURL
+        }
+      });
     } else {
-      Response(res, 403, false, "user sai password");
+      Response(res, 403, false, "Mật khẩu không đúng");
     }
   }
 });
@@ -75,12 +85,11 @@ router.post('/changepassword', Authentication, validatorChangpassword, validated
   }
 
 })
-router.post('/forgotpassword', validatorForgotPassword, async function (req, res, next) {
-  let user = await users.find({
+router.post('/forgotpassword', validatorForgotPassword, validatedResult, async function (req, res, next) {
+  let user = await users.findOne({
     email: req.body.email
   })
-  if (user.length > 0) {
-    user = user[0];
+  if (user) {
     user.forgotPasswordToken = GenerateRandomString(64);
     user.forgotPasswordTokenExp = new Date(Date.now() + 10 * 60 * 1000);
     await user.save();
@@ -92,11 +101,10 @@ router.post('/forgotpassword', validatorForgotPassword, async function (req, res
   }
 })
 router.post('/resetpassword/:token', async function (req, res, next) {
-  let user = await users.find({
+  let user = await users.findOne({
     forgotPasswordToken: req.params.token
   })
-  if (user.length > 0) {
-    user = user[0];
+  if (user) {
     if (user.forgotPasswordTokenExp < Date.now()) {
       user.forgotPasswordToken = "";
       user.forgotPasswordTokenExp = 0;

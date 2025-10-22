@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .upload-area {
+            border: 2px dashed #dee2e6;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .upload-area:hover {
+            border-color: #28a745;
+            background-color: #f8f9fa;
+        }
+        .upload-area.dragover {
+            border-color: #28a745;
+            background-color: #e8f5e8;
+        }
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .preview-item {
+            position: relative;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .preview-item img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+        }
+        .preview-item .remove-btn {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: rgba(220, 53, 69, 0.8);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .preview-item .file-info {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 5px;
+            font-size: 12px;
+        }
+        .btn-custom {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            border: none;
+            color: white;
+            padding: 12px 30px;
+            border-radius: 25px;
+        }
+        .btn-custom:hover {
+            color: white;
+            transform: translateY(-2px);
+        }
+        .progress-container {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-images me-2"></i>Upload App
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/">
+                    <i class="fas fa-home me-1"></i>Trang chủ
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-5">
+        <div class="row justify-content-center">
+            <div class="col-md-10">
+                <div class="card shadow">
+                    <div class="card-header bg-success text-white">
+                        <h4 class="mb-0">
+                            <i class="fas fa-images me-2"></i>
+                            Upload Nhiều Ảnh
+                        </h4>
+                    </div>
+                    <div class="card-body">
+                        <!-- Login Status -->
+                        <div id="loginStatus" class="alert alert-warning" role="alert">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            Vui lòng đăng nhập để upload ảnh
+                            <a href="/login" class="btn btn-sm btn-outline-primary ms-2">Đăng nhập</a>
+                        </div>
+
+                        <!-- Upload Form -->
+                        <form id="multipleForm" style="display: none;">
+                            <div class="upload-area" id="uploadArea">
+                                <i class="fas fa-cloud-upload-alt fa-3x text-muted mb-3"></i>
+                                <h5>Kéo thả nhiều ảnh vào đây hoặc click để chọn</h5>
+                                <p class="text-muted">Chỉ chấp nhận file ảnh (JPG, PNG, GIF)</p>
+                                <input type="file" id="imagesInput" accept="image/*" multiple style="display: none;">
+                            </div>
+                            
+                            <!-- Preview Grid -->
+                            <div id="previewContainer" class="preview-grid" style="display: none;">
+                                <!-- Preview items will be added here -->
+                            </div>
+
+                            <!-- Upload Button -->
+                            <div class="text-center mt-4">
+                                <button type="submit" class="btn btn-custom" id="uploadBtn" disabled>
+                                    <i class="fas fa-upload me-2"></i>Upload Tất Cả Ảnh
+                                </button>
+                                <button type="button" class="btn btn-outline-danger ms-2" onclick="clearAllImages()">
+                                    <i class="fas fa-trash me-1"></i>Xóa Tất Cả
+                                </button>
+                            </div>
+
+                            <!-- Progress Bar -->
+                            <div class="progress-container mt-3">
+                                <div class="progress">
+                                    <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                         role="progressbar" style="width: 0%"></div>
+                                </div>
+                                <small class="text-muted mt-1 d-block text-center">Đang upload...</small>
+                            </div>
+                        </form>
+
+                        <!-- Result -->
+                        <div id="result" class="mt-4" style="display: none;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let selectedFiles = [];
+
+        // Check login status
+        async function checkLoginStatus() {
+            try {
+                const response = await fetch('/auth/me', {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.success) {
+                        document.getElementById('loginStatus').style.display = 'none';
+                        document.getElementById('multipleForm').style.display = 'block';
+                        
+                        // Show user info with avatar
+                        const userInfo = document.createElement('div');
+                        userInfo.className = 'alert alert-info';
+                        userInfo.innerHTML = `
+                            <div class="d-flex align-items-center">
+                                <img src="${result.data.avatarURL || '/default-avatar.png'}" 
+                                     class="rounded-circle me-3" 
+                                     style="width: 50px; height: 50px; object-fit: cover;"
+                                     alt="Avatar">
+                                <div>
+                                    <i class="fas fa-user me-2"></i>
+                                    Xin chào, <strong>${result.data.username}</strong>!
+                                    <br>
+                                    <small class="text-muted">${result.data.email}</small>
+                                </div>
+                                <a href="/auth/logout" class="btn btn-sm btn-outline-danger ms-auto">Đăng xuất</a>
+                            </div>
+                        `;
+                        document.getElementById('loginStatus').parentNode.insertBefore(userInfo, document.getElementById('loginStatus'));
+                    }
+                }
+            } catch (error) {
+                console.log('User not logged in');
+            }
+        }
+
+        // Initialize
+        checkLoginStatus();
+
+        // Upload area click
+        document.getElementById('uploadArea').addEventListener('click', () => {
+            document.getElementById('imagesInput').click();
+        });
+
+        // File input change
+        document.getElementById('imagesInput').addEventListener('change', handleFileSelect);
+
+        // Drag and drop
+        const uploadArea = document.getElementById('uploadArea');
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = Array.from(e.dataTransfer.files);
+            handleFiles(files);
+        });
+
+        // Handle file selection
+        function handleFileSelect(event) {
+            const files = Array.from(event.target.files);
+            handleFiles(files);
+        }
+
+        // Handle files
+        function handleFiles(files) {
+            const validFiles = files.filter(file => file.type.startsWith('image/'));
+            
+            if (validFiles.length !== files.length) {
+                alert('Một số file không phải là ảnh đã bị bỏ qua!');
+            }
+            
+            selectedFiles = [...selectedFiles, ...validFiles];
+            updatePreview();
+            updateUploadButton();
+        }
+
+        // Update preview
+        function updatePreview() {
+            const container = document.getElementById('previewContainer');
+            container.innerHTML = '';
+            
+            if (selectedFiles.length === 0) {
+                container.style.display = 'none';
+                return;
+            }
+            
+            container.style.display = 'grid';
+            
+            selectedFiles.forEach((file, index) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const previewItem = document.createElement('div');
+                    previewItem.className = 'preview-item';
+                    previewItem.innerHTML = `
+                        <img src="${e.target.result}" alt="Preview">
+                        <button class="remove-btn" onclick="removeImage(${index})">
+                            <i class="fas fa-times"></i>
+                        </button>
+                        <div class="file-info">
+                            <div>${file.name}</div>
+                            <div>${(file.size / 1024 / 1024).toFixed(2)} MB</div>
+                        </div>
+                    `;
+                    container.appendChild(previewItem);
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // Remove image
+        function removeImage(index) {
+            selectedFiles.splice(index, 1);
+            updatePreview();
+            updateUploadButton();
+        }
+
+        // Clear all images
+        function clearAllImages() {
+            selectedFiles = [];
+            document.getElementById('imagesInput').value = '';
+            updatePreview();
+            updateUploadButton();
+        }
+
+        // Update upload button
+        function updateUploadButton() {
+            const uploadBtn = document.getElementById('uploadBtn');
+            uploadBtn.disabled = selectedFiles.length === 0;
+        }
+
+        // Form submit
+        document.getElementById('multipleForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            if (selectedFiles.length === 0) {
+                alert('Vui lòng chọn ít nhất một ảnh!');
+                return;
+            }
+            
+            const formData = new FormData();
+            selectedFiles.forEach(file => {
+                formData.append('images', file);
+            });
+            
+            const uploadBtn = document.getElementById('uploadBtn');
+            const progressContainer = document.querySelector('.progress-container');
+            const progressBar = document.querySelector('.progress-bar');
+            
+            uploadBtn.disabled = true;
+            uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Đang upload...';
+            progressContainer.style.display = 'block';
+            progressBar.style.width = '0%';
+            
+            try {
+                const response = await fetch('/users/upload-multiple-images', {
+                    method: 'POST',
+                    body: formData,
+                    credentials: 'include'
+                });
+                
+                // Simulate progress
+                let progress = 0;
+                const progressInterval = setInterval(() => {
+                    progress += 10;
+                    progressBar.style.width = progress + '%';
+                    if (progress >= 90) {
+                        clearInterval(progressInterval);
+                    }
+                }, 100);
+                
+                const result = await response.json();
+                clearInterval(progressInterval);
+                progressBar.style.width = '100%';
+                
+                if (result.success) {
+                    showResult('success', `
+                        <h5><i class="fas fa-check-circle text-success me-2"></i>Upload thành công!</h5>
+                        <p>Đã upload thành công ${result.data.count} ảnh.</p>
+                        <div class="row g-2">
+                            ${result.data.files.map(file => `
+                                <div class="col-md-3">
+                                    <div class="card">
+                                        <img src="${file.url}" class="card-img-top" style="height: 150px; object-fit: cover;">
+                                        <div class="card-body p-2">
+                                            <small class="text-muted">${file.originalname}</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="mt-3 text-center">
+                            <a href="/gallery" class="btn btn-custom">
+                                <i class="fas fa-th me-1"></i>Xem tất cả ảnh trong thư viện
+                            </a>
+                        </div>
+                    `);
+                    
+                    // Clear form
+                    clearAllImages();
+                } else {
+                    showResult('danger', `
+                        <h5><i class="fas fa-exclamation-triangle text-danger me-2"></i>Lỗi!</h5>
+                        <p>${result.message}</p>
+                    `);
+                }
+            } catch (error) {
+                showResult('danger', `
+                    <h5><i class="fas fa-exclamation-triangle text-danger me-2"></i>Lỗi!</h5>
+                    <p>Có lỗi xảy ra khi upload: ${error.message}</p>
+                `);
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtn.innerHTML = '<i class="fas fa-upload me-2"></i>Upload Tất Cả Ảnh';
+                setTimeout(() => {
+                    progressContainer.style.display = 'none';
+                }, 2000);
+            }
+        });
+
+        // Show result
+        function showResult(type, message) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = `
+                <div class="alert alert-${type}">
+                    ${message}
+                </div>
+            `;
+            resultDiv.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
